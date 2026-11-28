@@ -15,9 +15,9 @@ from data.EV_data import Truckdata, DroneData, EnvParams
 
 def main():
   input = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
-  #model = Model(input, objective, instance, env)
-  #model.solve(time_limit=60)  # Set a time limit of 60 seconds for the solver
-  return
+  model = Model(input, ['f1','f2','f3'], read_data('data\output\generated_data.txt')[0:3], read_data('data\output\generated_data.txt')[3:7])
+  model.solve(time_limit=60)  # Set a time limit of 60 seconds for the solver
+  return model
 
 def data_visualization(input_file: str):
   mapper(input_file, save_fig=True)
@@ -28,7 +28,7 @@ if __name__ == '__main__':
   synth_data = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
   data_visualization(synth_data)
   
-  #main()
+  main()
 
   #print("Current directory:", os.getcwd())
   #print("File exists:", os.path.exists("data.txt"))

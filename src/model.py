@@ -60,7 +60,7 @@ class Model:
         self.inst = instance
         self.env = env
         self.objective = objective
-        self.payload_mode = instance["scenario"].get("payload_mode", "half")
+        self.payload_mode = "exact"  # default payload mode, can be changed to "half", "full", or "empty"
 
         self._prepare()
         self._build()
@@ -211,17 +211,56 @@ class Model:
         b = {(v, i): B[v, ni[i]].item() for v in V for i in N}
 
         # Energy consumption for EVs
-        #----------------------------------------------------
-        # Placeholder Energy consumption calculation for EVs, to be replaced with actual logic based on the model's requirements
-        #----------------------------------------------------
+        # Energy consumption for EVs
         f = None
-        if f is not None:
-            fv = self.model.addMVar((len(V), len(Ns)), vtype=GRB.CONTINUOUS, name="fv")
 
-        # one vehicle
-        e = {(i, j): self.ea[i, j] + self.eb[i, j] * self.l_nom for i, j in A}
-        # all vehicles
-        E = {(v, i, j): e[i, j] * xv[v, i, j] for v in V for i, j in A}
+        if self.payload_mode == "exact":
+
+            # Payload carried by EV v along arc (i, j)
+            f = self.model.addMVar(
+                (len(V), len(N), len(N)),
+                ub=L * arc_ub,
+                vtype=GRB.CONTINUOUS,
+                name="f"
+            )
+
+            fv = {(v, i, j): f[v, ni[i], ni[j]].item()
+                for v in V for i, j in A}
+
+            # Payload flow constraints
+            for v in V:
+                for i, j in A:
+                    self.model.addConstr(fv[v, i, j] <= L * xv[v, i, j])
+
+                for j in Nc:
+                    self.model.addConstr(
+                        gp.quicksum(fv[v, i, j] for i in in_arcs[j])
+                        - gp.quicksum(fv[v, j, k] for k in out_arcs[j])
+                        == self.q[j] * gp.quicksum(xv[v, i, j] for i in in_arcs[j])
+                    )
+
+                for j in Ns:
+                    self.model.addConstr(
+                        gp.quicksum(fv[v, i, j] for i in in_arcs[j])
+                        == gp.quicksum(fv[v, j, k] for k in out_arcs[j])
+                    )
+
+                for i in in_arcs[self.ret]:
+                    self.model.addConstr(fv[v, i, self.ret] == 0)
+
+            # Exact payload energy consumption
+            E = {(v, i, j): self.ea[i, j] * xv[v, i, j]
+                        + self.eb[i, j] * fv[v, i, j]
+                for v in V for i, j in A}
+
+        else:
+
+            # Nominal payload energy consumption
+            e = {(i, j): self.ea[i, j] + self.eb[i, j] * self.l_nom
+                for i, j in A}
+
+            E = {(v, i, j): e[i, j] * xv[v, i, j]
+                for v in V for i, j in A}
 
         # Create objective functions
         # Objective (10): minimize total energy consumption
@@ -330,7 +369,7 @@ class Model:
         
 
         # Store the decision variables in a dictionary for easy access
-        self.vars = dict(z=z, x=x, r=r, u=u, y=y, tv=tv, td=td, B=B, T=T)
+        self.vars = dict(z=z, x=x, r=r, u=u, y=y, tv=tv, td=td, B=B, T=T, f=f)
         self.obj = {"f1": f1, "f2": f2, "f3": f3}
         self.node_index, self.customer_index, self.station_index = ni, ci, si
 
