@@ -4,11 +4,6 @@ import math
 import numpy as np
 from data.EV_data import Truckdata, DroneData, EnvParams
 
-# EV 0 - kWh, EV 1 - kg
-input = {"EV": [10, 2000], "DRONE": 1} # Input values for the model
-
-objective = {"f1": 0, "f2": 0, "f3": 0}
-
 def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     # Calculate the energy coefficients for electric vehicles based on the positions of nodes i and j
     # This is a placeholder function and should be implemented with the actual logic for calculating energy coefficients
@@ -16,14 +11,14 @@ def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     return 1.0, 1.0
 
 
-def drone_energy(pos_i:float, pos_j:float, load, dr:DroneData, env:EnvParams, sc, elev_i, elev_j):
+def drone_energy(pos_i:list, pos_j:list, load, dr:DroneData, env:EnvParams, sc, elev_i, elev_j):
     # Calculate the energy consumption for drones based on the positions of nodes i and j, load, and other parameters
     # This is a placeholder function and should be implemented with the actual logic for calculating drone energy consumption
     ## Todo Update environmental input parameters to include wind speed and direction, temperature, humidity, and traffic level
     wind = sc.wind_speed # Placeholder for wind speed, should be replaced with actual value from sc
     travel_angle = math.atan2(pos_j[1] - pos_i[1], pos_j[0] - pos_i[0]) # Angle of travel from i to j
     s_d = dr.average_drone_speed**2 + wind**2 - 2*dr.average_drone_speed*wind*np.cos(np.radians(travel_angle-sc.wind_direction)) # Relative speed of drone to wind
-    drone_energy = np.sqrt(pos_i**2 + pos_j**2)*((env.rho0*dr.drone_area*dr.eta*(s_d**2))/(2*dr.drone_battery_capacity*np.exp((-env.humidity_coef*(0)))**2) + dr.additional_energy_coefficient*(load+dr.drone_curb_mass))
+    drone_energy = np.sqrt(pos_i[0]**2 + pos_j[0]**2)*((env.rho0*dr.drone_area*dr.eta*(s_d**2))/(2*dr.drone_battery_capacity*np.exp((-env.humidity_coef*(0)))**2) + dr.additional_energy_coefficient*(load+dr.drone_curb_mass))
     return drone_energy
 
 class Model:
@@ -107,7 +102,7 @@ class Model:
             "empty": 0.0
             }.get(pm, pm if pm != "exact" else None)
         
-        # Compute the energy required for EVs based on the energy coefficients and nominal load
+        # Compute the maximum energy required for EVs based on the energy coefficients and nominal load
         e_max = max(self.ea[a] + self.eb[a] * L for a in A)
 
         # Use the big-M method, compute the big-M values for battery and time constraints
@@ -191,7 +186,10 @@ class Model:
         f = None
         if f is not None:
             fv = self.model.addMVar((len(V), len(Ns)), vtype=GRB.CONTINUOUS, name="fv")
+
+        # one vehicle
         e = {(i, j): self.ea[i, j] + self.eb[i, j] * self.l_nom for i, j in A}
+        # all vehicles
         E = {(v, i, j): e[i, j] * xv[v, i, j] for v in V for i, j in A}
 
         # Create objective functions

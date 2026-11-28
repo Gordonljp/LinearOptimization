@@ -8,12 +8,8 @@ from data.EV_data import Truckdata, DroneData, EnvParams
 ## This file creates a simple mapping function designed to display the depot,customers and charging stations in the requested data
 ## The first sunction simply displays the bare map
 ## The second function displays the map with the routes of the electric vehicles and the customers served by drones
-def mapper(data:str,
-                save_fig: bool = False,
-                output_file: str = "data/output/images/bare_map.png"
-                )-> None:
-    
-        # Initialize data containers
+
+def read_data(data:str):
     depot = []
     stations = []
     customers = []
@@ -51,7 +47,19 @@ def mapper(data:str,
 
         elif node_type == "c":
             customers.append(node)
+    
+    return depot, stations, customers, wind, wind_direction, temp, humidity
 
+
+def mapper(data:str,
+                save_fig: bool = False,
+                output_file: str = "data/output/images/bare_map.png"
+                )-> None:
+    
+        # Initialize data containers
+    depot, stations, customers, wind, wind_direction, temp, humidity = read_data(data)
+    data_name = data.replace(".txt", "")
+    
     # Initialize figure
     fig, ax = plt.subplots(figsize=(10, 8))
 
