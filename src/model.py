@@ -4,11 +4,6 @@ import math
 import numpy as np
 from data.EV_data import Truckdata, DroneData, EnvParams
 
-# EV 0 - kWh, EV 1 - kg
-input = {"EV": [10, 2000], "DRONE": 1} # Input values for the model
-
-objective = {"f1": 0, "f2": 0, "f3": 0}
-
 def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     """
     Energy coefficients of the EV on arc i -> j (Zhang et al., Eq. 1-6).
@@ -138,7 +133,7 @@ class Model:
             "empty": 0.0
             }.get(pm, pm if pm != "exact" else None)
         
-        # Compute the energy required for EVs based on the energy coefficients and nominal load
+        # Compute the maximum energy required for EVs based on the energy coefficients and nominal load
         e_max = max(self.ea[a] + self.eb[a] * L for a in A)
 
         # Use the big-M method, compute the big-M values for battery and time constraints
@@ -222,7 +217,10 @@ class Model:
         f = None
         if f is not None:
             fv = self.model.addMVar((len(V), len(Ns)), vtype=GRB.CONTINUOUS, name="fv")
+
+        # one vehicle
         e = {(i, j): self.ea[i, j] + self.eb[i, j] * self.l_nom for i, j in A}
+        # all vehicles
         E = {(v, i, j): e[i, j] * xv[v, i, j] for v in V for i, j in A}
 
         # Create objective functions
