@@ -1,7 +1,7 @@
 import math
 import numpy as np
 import matplotlib.pyplot as plt
-from data.EV_data import DroneData, EnvParams
+from data.parameter import DroneData, EnvParams
 
 ## This file reads instance files into the dict format used by model.Model and maps them.
 ## read_data() parses an instance file (Paper_data or data_gen output) into an instance dict

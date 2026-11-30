@@ -11,32 +11,31 @@ from dataclasses import asdict, dataclass
 
 
 @dataclass
-class Truckdata:
+class EVData:
     # Average travel speed of electric vehicle (s^v) [Zhang]
-    average_ev_speed: float = 55.0  # km/h
+    speed_kmh: float = 55.0  # km/h
     # Battery energy capacity of electric vehicle (B_max^v) [Zhang]
-    ev_battery_capacity: float = 60.0  # kWh
+    battery_kwh: float = 60.0  # kWh
     # Load capacity of electric vehicle (L_max^v) [Zhang]
-    ev_load_capacity: float = 1000.0  # kg
+    load_cap_kg: float = 1000.0  # kg
     # Curb mass of electric vehicle (m_0^v) [Zhang]
-    ev_curb_mass: float = 2000.0  # kg
+    curb_mass_kg: float = 2000.0  # kg
 
     # Rolling resistance coefficient (sigma^v) [B&L]
-    ev_rolling_resistance_coef: float = 0.01  # -
+    sigma: float = 0.01  # -
     # Air drag coefficient (xi^v) [B&L]
-    ev_drag_coef: float = 0.70  # -
+    xi: float = 0.70  # -
     # Windward area (A^v) [B&L]
-    ev_windward_area: float = 5.0  # m^2
+    area: float = 5.0  # m^2
 
     # Reference efficiency at optimal temperature (eta^v) [G&S]: 1 / (motor factor * battery factor)
-    ev_reference_efficiency: float = 1 / (1.184692 * 1.112434)  # - (about 0.76)
+    eta: float = 1 / (1.184692 * 1.112434)  # - (about 0.76)
     # Optimal operating temperature (T_opt^v) [App B, Geotab]
-    ev_optimal_temp: float = 21.5  # deg C
+    T_opt: float = 21.5  # deg C
     # Temperature sensitivity, climate control on (alpha^v) [App B, Geotab/AAA]
-    ev_temp_sensitivity: float = 5.7e-4  # K^-2
-
+    alpha: float = 5.7e-4  # K^-2
     # Battery recharging rate (r) [Zhang]
-    ev_recharging_rate: float = 300.0  # kW
+    recharge_kw: float = 300.0  # kW
     # Fixed cost of using an electric vehicle (c_f^v) [Zhang]
     ev_fixed_cost: float = 400.0  # monetary units
     # Operating cost per unit distance (c^v) [Zhang]
@@ -59,7 +58,7 @@ class DroneData:
     # Additional energy coefficient per unit mass and distance (alpha_tilde^d) [Zhang]
     additional_energy_coefficient: float = 0.0036  # kWh/(kg*km)
     # Altitude-related energy coefficient (beta_tilde^d): not activated, no elevation data [Zhang]
-    altitude_energy_coefficient: float = 0.0  # kWh/(kg*m)
+    beta: float = 0.0  # kWh/(kg*m)
 
     # Air drag coefficient of the body (xi^d) [Stol]
     drone_drag_coef: float = 1.49  # -
@@ -67,11 +66,11 @@ class DroneData:
     drone_windward_area: float = (1.49 * 0.224 + 1.0 * 0.015) / 1.49  # m^2 (about 0.234)
 
     # Reference efficiency (eta^d), overall power efficiency [Stol]
-    drone_reference_efficiency: float = 0.7  # -
+    eta: float = 0.7  # -
     # Optimal operating temperature (T_opt^d), same as EV [App B]
-    drone_optimal_temp: float = 21.5  # deg C
+    T_opt: float = 21.5  # deg C
     # Temperature sensitivity, no climate control (alpha^d) [App B, AAA]
-    drone_temp_sensitivity: float = 1.4e-4  # K^-2
+    alpha: float = 1.4e-4  # K^-2
 
     # Fixed cost of each delivery of a drone (c_f^d) [Zhang]
     drone_fixed_cost: float = 400.0  # monetary units

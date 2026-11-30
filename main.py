@@ -4,7 +4,7 @@ sys.path.append('src')
 from visualisation import mapper, read_data
 from data.data_gen import data_gen
 from model import Model
-from data.EV_data import Truckdata, DroneData, EnvParams
+from data.parameter import EVData, DroneData, EnvParams
 
 # todo: change data_gen to take directly the data from the data class, instead of passing the parameters one by one. This will make it easier to manage and modify the parameters in the future.
 # todo: add a class to manage whether to regenerate the data or use the existing data. This will make it easier to manage the data generation process and avoid unnecessary regeneration of data.
@@ -16,8 +16,8 @@ from data.EV_data import Truckdata, DroneData, EnvParams
 def main():
   input = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
   instance = read_data(input)  # instance dict: depot, customers, stations, fleet, scenario
-  # todo: input must become {"EV": ..., "DRONE": ...} with the attribute names model.py uses
-  model = Model(input, ['f1','f2','f3'], instance, EnvParams())
+  parameters = {'EV': EVData(), 'DRONE': DroneData(), 'ENV': EnvParams()}
+  model = Model(parameters, [1, 1, 1], instance)  # weights for (f1 energy, f2 cost, f3 time)
   model.solve(time_limit=60)  # Set a time limit of 60 seconds for the solver
   return model
 

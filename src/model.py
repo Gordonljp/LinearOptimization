@@ -2,7 +2,7 @@ from gurobipy import GRB
 import gurobipy as gp
 import math
 import numpy as np
-from data.EV_data import Truckdata, DroneData, EnvParams
+from data.parameter import EV, DroneData, EnvParams
 
 def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     """
@@ -53,13 +53,21 @@ def drone_energy(pos_i, pos_j, load, dr, env, sc, elev_i, elev_j):
     return drag_kwh + mass_kwh + climb_kwh
 
 class Model:
-    def __init__(self, input, objective, instance, env):
-        self.EV = input["EV"]
-        self.DRONE = input["DRONE"]
+    def __init__(self, parameters, weights, instance):
+        self.EV = parameters["EV"]
+        self.DRONE = parameters["DRONE"]
+        self.env = parameters["ENV"]
 
         self.inst = instance
-        self.env = env
-        self.objective = objective
+
+        # Weights of the objectives (f1 energy, f2 cost, f3 completion time), e.g. [1, 0.5, 0]
+        if weights is None:
+            weights = (1.0, 1.0, 1.0)  # equal weights by default
+        weights = tuple(float(w) for w in weights)
+        if len(weights) != 3 or any(w < 0 for w in weights) or not any(weights):
+            raise ValueError("weights must be 3 non-negative numbers (f1 energy, f2 cost, f3 time), not all zero")
+        self.weights = weights
+
         self.payload_mode = "exact"  # default payload mode, can be changed to "half", "full", or "empty"
 
         self._prepare()
@@ -374,10 +382,9 @@ class Model:
         self.node_index, self.customer_index, self.station_index = ni, ci, si
 
         # Set the weighted sum of the objectives as the model's objective function
-        weights = [self.objective.get(k, 0) for k in self.obj]
-        if not any(weights):
-            weights = [1] * len(self.obj)  # Default to equal weights if none are provided
-        self.model.setObjective(gp.quicksum(w * self.obj[k] for w, k in zip(weights, self.obj)), GRB.MINIMIZE)
+        self.model.setObjective(
+            gp.quicksum(w * self.obj[k] for w, k in zip(self.weights, ("f1", "f2", "f3"))),
+            GRB.MINIMIZE)
         self.model.update()  # Update the model to integrate the new objective function
 
     def solve(self, time_limit=None):
