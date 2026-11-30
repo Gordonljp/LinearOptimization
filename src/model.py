@@ -2,7 +2,8 @@ from gurobipy import GRB
 import gurobipy as gp
 import math
 import numpy as np
-from data.parameter import EV, DroneData, EnvParams
+from data.parameter import EVData, DroneData, EnvParams
+import scipy.spatial.distance as distance
 
 def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     """
@@ -25,7 +26,7 @@ def ev_energy_coeffs(pos_i, pos_j, ev, env, sc, tr):
     s_rel2_y = s**2 + w**2 - 2 * s * w * math.cos(theta_y - theta_w)
 
     # Environment effects
-    rho = env.rho0 * (1 - env.humidity_coef * (sc.humidity - env.H0))           # Eq. 2
+    rho = env.rho0 * (1 - env.humidity_coef * (sc.humidity - env.humidity_ref))           # Eq. 2
     eta = ev.eta * math.exp(-ev.alpha * (sc.temperature - ev.T_opt) ** 2)       # Eq. 4
     lam = 1 + tr                                                                # Eq. 5
 
@@ -45,9 +46,9 @@ def drone_energy(pos_i, pos_j, load, dr, env, sc, elev_i, elev_j):
     s = dr.average_drone_speed / 3.6                                 # km/h -> m/s
     w = sc.wind_speed                                                # [m/s]
     s_rel2 = s**2 + w**2 - 2*s*w*math.cos(theta - math.radians(sc.wind_direction))  # already squared
-    rho = env.rho0 * (1 - env.humidity_coef * (sc.humidity - env.H0))           # Eq. 2
+    rho = env.rho0 * (1 - env.humidity_coef * (sc.humidity - env.humidity_ref))           # Eq. 2
     eta = dr.eta * math.exp(-dr.alpha * (sc.temperature - dr.T_opt)**2)         # Eq. 8
-    drag_kwh  = 0.5 * rho * dr.xi * dr.drone_area * s_rel2 / eta * d_km * 1000 / 3.6e6
+    drag_kwh  = 0.5 * rho * dr.xi * dr.area * s_rel2 / eta * d_km * 1000 / 3.6e6
     mass_kwh  = dr.additional_energy_coefficient * (dr.drone_curb_mass + load) * d_km
     climb_kwh = dr.beta * (dr.drone_curb_mass + load) * max(0.0, elev_j - elev_i)
     return drag_kwh + mass_kwh + climb_kwh
@@ -128,7 +129,7 @@ class Model:
         
         # Constraint (22): drone-eligible customers
         self.C_elig = [i for i in self.Nc
-                       if self.ed_out[i] + self.ed_back[i] <= dr.battery_kwh and self.q[i] <= dr.load_cap_kg]
+                       if self.ed_out[i] + self.ed_back[i] <= dr.drone_battery_capacity and self.q[i] <= dr.drone_load_capacity]
 
         # Constraint (24): EV payload capacity
         L = ev.load_cap_kg
@@ -148,7 +149,7 @@ class Model:
         self.M_B = ev.battery_kwh + e_max
         self.M_T = ((self.n + self.e + 1) * max(self.dM.values()) / ev.speed_kmh
                     + self.e * ev.battery_kwh / ev.recharge_kw
-                    + max(2 * d for d in self.dE0.values()) / dr.speed_kmh + 1.0)
+                    + max(2 * d for d in self.dE0.values()) / dr.average_drone_speed + 1.0)
 
     def _build(self):
         # Build the model using the input and objective
@@ -276,10 +277,10 @@ class Model:
               + gp.quicksum((self.ed_out[i] + self.ed_back[i]) * yd[d, i] for d in D for i in Nd))
 
         # Objective (11): minimize total operational cost
-        f2 = (gp.quicksum(ev.fixed_cost * z[v].item() for v in V)
-              + gp.quicksum(ev.cost_per_km * self.dM[i, j] * xv[v, i, j] for v in V for i, j in A)
-              + gp.quicksum(ev.recharge_cost_per_kwh * rv[v, i] for v in V for i in Ns)
-              + gp.quicksum((dr.fixed_cost + 2 * dr.cost_per_km * self.dE0[i]) * yd[d, i]
+        f2 = (gp.quicksum(ev.ev_fixed_cost * z[v].item() for v in V)
+              + gp.quicksum(ev.ev_operating_cost * self.dM[i, j] * xv[v, i, j] for v in V for i, j in A)
+              + gp.quicksum(ev.ev_recharging_cost * rv[v, i] for v in V for i in Ns)
+              + gp.quicksum((dr.drone_fixed_cost + 2 * dr.drone_operating_cost * self.dE0[i]) * yd[d, i]
                             for d in D for i in Nd))
 
         # Objective (12): minimize total completion time
@@ -325,7 +326,7 @@ class Model:
         # Constraint (19): drone completion time based on round trip time to the customer and back to the depot
         for d in D:
             for i in Nd:
-                self.model.addConstr(td[d].item() >= 2 * self.dE0[i] / dr.speed_kmh
+                self.model.addConstr(td[d].item() >= 2 * self.dE0[i] / dr.average_drone_speed
                                      - self.M_T * (1 - yd[d, i]), name=f"c19_{d}_{i}")
                 
         # Constraints (20)-(21): EV time propagation, including recharging time at stations

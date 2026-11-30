@@ -99,12 +99,12 @@ def drone_range(scenario, dr: DroneData = DroneData(), env: EnvParams = EnvParam
     s = dr.average_drone_speed / 3.6                                                  # km/h -> m/s
     w = scenario["wind_speed"]
     rho = env.rho0 * (1 - env.humidity_coef * (scenario["humidity"] - env.humidity_ref))   # Eq. 2
-    eta = dr.drone_reference_efficiency * math.exp(
-        -dr.drone_temp_sensitivity * (scenario["temperature"] - dr.drone_optimal_temp) ** 2)  # Eq. 8
+    eta = dr.eta * math.exp(
+        -dr.alpha * (scenario["temperature"] - dr.T_opt) ** 2)  # Eq. 8
 
     def kwh_per_km(theta, load):
         s_rel2 = s**2 + w**2 - 2 * s * w * math.cos(theta - math.radians(scenario["wind_direction"]))
-        drag = 0.5 * rho * dr.drone_drag_coef * dr.drone_windward_area * s_rel2 / eta * 1000 / 3.6e6
+        drag = 0.5 * rho * dr.xi * dr.area * s_rel2 / eta * 1000 / 3.6e6
         return drag + dr.additional_energy_coefficient * (dr.drone_curb_mass + load)
 
     angles = np.linspace(0, 360, n_angles)

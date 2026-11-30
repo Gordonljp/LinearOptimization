@@ -61,9 +61,9 @@ class DroneData:
     beta: float = 0.0  # kWh/(kg*m)
 
     # Air drag coefficient of the body (xi^d) [Stol]
-    drone_drag_coef: float = 1.49  # -
+    xi: float = 1.49  # -
     # Effective windward area, body + battery: (1.49*0.224 + 1.0*0.015) / 1.49 [Stol]
-    drone_windward_area: float = (1.49 * 0.224 + 1.0 * 0.015) / 1.49  # m^2 (about 0.234)
+    area: float = (1.49 * 0.224 + 1.0 * 0.015) / 1.49  # m^2 (about 0.234)
 
     # Reference efficiency (eta^d), overall power efficiency [Stol]
     eta: float = 0.7  # -
