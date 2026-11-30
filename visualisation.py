@@ -50,6 +50,8 @@ def read_data(data:str):
     
     return depot, stations, customers, wind, wind_direction, temp, humidity
 
+def lst_to_dict(lst, arg_names):
+    return {arg_names[i]: lst[i] for i in range(len(lst))}
 
 def mapper(data:str,
                 save_fig: bool = False,
