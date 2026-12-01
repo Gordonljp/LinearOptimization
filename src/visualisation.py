@@ -2,6 +2,7 @@ import math
 import numpy as np
 import matplotlib.pyplot as plt
 from data.parameter import DroneData, EnvParams
+from solution_reform import sol_reform
 
 ## This file reads instance files into the dict format used by model.Model and maps them.
 ## read_data() parses an instance file (Paper_data or data_gen output) into an instance dict
@@ -119,6 +120,7 @@ def drone_range(scenario, dr: DroneData = DroneData(), env: EnvParams = EnvParam
 def mapper(data,
            save_fig: bool = False,
            output_file: str = "data/output/images/bare_map.png"
+           ,sol_plot: bool = False
            ) -> None:
     """Plot depot, stations, customers and the drone range around the depot.
 
@@ -157,6 +159,25 @@ def mapper(data,
     ax.fill(dx, dy, color="dodgerblue", alpha=0.3, label="Drone range (full load)")
     ax.plot(dx, dy, color="blue")
 
+    ## Solution ploting
+    if sol_plot:
+        trail = sol_reform("model_solution.sol")
+        nodes = [depot] + customers + stations
+
+        
+        if trail:
+
+            for i,_ in trail:
+                #print(nodes[i]["x"],nodes[_]["y"], "starting point")
+                #print(i,_)
+                #print(nodes[i]["x"],nodes[i]["y"], "starting point")
+                #print(nodes[_]["x"],nodes[_]["y"], "ending point")
+                x_coords = nodes[i]["x"],nodes[_]["x"]
+                y_coords = nodes[i]["y"],nodes[_]["y"]
+                ax.plot(x_coords, y_coords, color="orange", linewidth=2)
+            #x_coords = [depot["x"]] + [customers[i]["x"] for i, _ in trail] + [depot["x"]]
+            #y_coords = [depot["y"]] + [customers[i]["y"] for i, _ in trail] + [depot["y"]]
+            #ax.plot(x_coords, y_coords, color="orange", linewidth=2, label="EV route - vehicle 1")
     # Formatting
     ax.set_xlabel("X Coordinate [km]")
     ax.set_ylabel("Y Coordinate [km]")
