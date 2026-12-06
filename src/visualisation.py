@@ -1,6 +1,7 @@
 import math
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.cm as cm
 from data.parameter import DroneData, EnvParams
 from solution_reform import sol_reform
 
@@ -156,28 +157,50 @@ def mapper(data,
     angles, ranges = drone_range(sc)
     dx = ranges * np.cos(np.radians(angles)) + depot["x"]
     dy = ranges * np.sin(np.radians(angles)) + depot["y"]
-    ax.fill(dx, dy, color="dodgerblue", alpha=0.3, label="Drone range (full load)")
-    ax.plot(dx, dy, color="blue")
+    ax.fill(dx, dy, color="salmon", alpha=0.3, label="Drone range (full load)")
+    ax.plot(dx, dy, color="red")
 
     ## Solution ploting
     if sol_plot:
         trail = sol_reform("model_solution.sol")
         nodes = [depot] + customers + stations
-
-        
+        # Dynamic Color Coding for each vehicle
+        n_vehicles = set(trail[i][2] for i in range(len(trail)))
+        cmap = plt.colormaps['tab20'].resampled(len(n_vehicles))
+        colors = {
+            vehicle: cmap(i)
+            for i, vehicle in enumerate(n_vehicles)
+        }
         if trail:
+            labeled_vehicles = set()   
+            for i,j,_ in trail:
+                
+                if _ ==0:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
+                if _ ==1:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
+                if _ ==2:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
 
-            for i,_ in trail:
-                #print(nodes[i]["x"],nodes[_]["y"], "starting point")
-                #print(i,_)
-                #print(nodes[i]["x"],nodes[i]["y"], "starting point")
-                #print(nodes[_]["x"],nodes[_]["y"], "ending point")
-                x_coords = nodes[i]["x"],nodes[_]["x"]
-                y_coords = nodes[i]["y"],nodes[_]["y"]
-                ax.plot(x_coords, y_coords, color="orange", linewidth=2)
-            #x_coords = [depot["x"]] + [customers[i]["x"] for i, _ in trail] + [depot["x"]]
-            #y_coords = [depot["y"]] + [customers[i]["y"] for i, _ in trail] + [depot["y"]]
-            #ax.plot(x_coords, y_coords, color="orange", linewidth=2, label="EV route - vehicle 1")
+
     # Formatting
     ax.set_xlabel("X Coordinate [km]")
     ax.set_ylabel("Y Coordinate [km]")

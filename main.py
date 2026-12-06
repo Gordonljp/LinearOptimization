@@ -6,6 +6,7 @@ from data.data_gen import data_gen
 from model import Model
 from data.parameter import EVData, DroneData, EnvParams
 from solution_reform import sol_reform
+
 # todo: change data_gen to take directly the data from the data class, instead of passing the parameters one by one. This will make it easier to manage and modify the parameters in the future.
 # todo: add a class to manage whether to regenerate the data or use the existing data. This will make it easier to manage the data generation process and avoid unnecessary regeneration of data.
 # todo: add seed to the data generation process. This will make it easier to reproduce the same data for testing and debugging purposes.
