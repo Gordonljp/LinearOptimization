@@ -5,7 +5,7 @@ from visualisation import mapper, read_data
 from data.data_gen import data_gen
 from model import Model
 from data.parameter import EVData, DroneData, EnvParams
-from solution_reform import sol_reform
+from data.solution_reform import sol_reform
 
 # todo: change data_gen to take directly the data from the data class, instead of passing the parameters one by one. This will make it easier to manage and modify the parameters in the future.
 # todo: add a class to manage whether to regenerate the data or use the existing data. This will make it easier to manage the data generation process and avoid unnecessary regeneration of data.
@@ -25,14 +25,14 @@ def main():
   return model
 
 def data_visualization(input_file: str):
-  mapper(input_file, save_fig=True, sol_plot=True)
+  mapper(input_file, save_fig=True, sol_file="model_solution.sol")
   return
 
 if __name__ == '__main__':
   
   #synth_data = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
   data_visualization("data/Paper_data/C30_0.5_R8.txt")
-  #trail = sol_reform("model_solution.sol")
+  
   #main()
 
   #print("Current directory:", os.getcwd())
