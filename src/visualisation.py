@@ -1,7 +1,9 @@
 import math
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.cm as cm
 from data.parameter import DroneData, EnvParams
+from data.solution_reform import sol_reform
 
 ## This file reads instance files into the dict format used by model.Model and maps them.
 ## read_data() parses an instance file (Paper_data or data_gen output) into an instance dict
@@ -118,7 +120,8 @@ def drone_range(scenario, dr: DroneData = DroneData(), env: EnvParams = EnvParam
 
 def mapper(data,
            save_fig: bool = False,
-           output_file: str = "data/output/images/bare_map.png"
+           output_file: str = "data/output/images/bare_map.png",
+           sol_file: str = "model_solution.sol"
            ) -> None:
     """Plot depot, stations, customers and the drone range around the depot.
 
@@ -154,8 +157,55 @@ def mapper(data,
     angles, ranges = drone_range(sc)
     dx = ranges * np.cos(np.radians(angles)) + depot["x"]
     dy = ranges * np.sin(np.radians(angles)) + depot["y"]
-    ax.fill(dx, dy, color="dodgerblue", alpha=0.3, label="Drone range (full load)")
-    ax.plot(dx, dy, color="blue")
+    ax.fill(dx, dy, color="salmon", alpha=0.3, label="Drone range (full load)")
+    ax.plot(dx, dy, color="red")
+
+    ## Solution ploting (Only for the EVs currently)
+    if sol_file:
+        ev_trail, d_trail = sol_reform(sol_file)
+        nodes = [depot] + customers + stations
+        # Dynamic Color Coding for each vehicle
+        n_vehicles = set(ev_trail[i][2] for i in range(len(ev_trail)))
+        cmap = plt.colormaps['tab20'].resampled(len(n_vehicles))
+        colors = {
+            vehicle: cmap(i)
+            for i, vehicle in enumerate(n_vehicles)
+        }
+        if ev_trail:
+            labeled_vehicles = set()   
+            for i,j,_ in ev_trail:
+                
+                if _ ==0:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
+                if _ ==1:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
+                if _ ==2:
+                    x_coords = nodes[i]["x"],nodes[j]["x"]
+                    y_coords = nodes[i]["y"],nodes[j]["y"]
+                    label = None;
+                    if _ not in labeled_vehicles:
+                        label = f"Vehicle {_ + 1}"
+                        labeled_vehicles.add(_)
+                    ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
+        if d_trail:
+            for i in d_trail:
+                x_coords = depot["x"],nodes[i]["x"]
+                y_coords = depot["y"],nodes[i]["y"]
+                ax.plot(x_coords, y_coords, color="darkorange", linewidth=2, linestyle="--", label="Drone route" if "Drone route" not in ax.get_legend_handles_labels()[1] else None)
+
+
 
     # Formatting
     ax.set_xlabel("X Coordinate [km]")
