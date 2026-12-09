@@ -350,7 +350,7 @@ class Model:
         # Constraint (24): EV payload capacity
         for v in V:
             self.model.addConstr(gp.quicksum(self.q[j] * xv[v, i, j] for j in Nc for i in in_arcs[j])
-                                 <= L, name=f"c24_{v}")
+                                 <= L * z[v].item(), name=f"c24_{v}")
 
         # Constraint (25): each EV departs from the depot with a fully charged battery
         for v in V:

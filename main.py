@@ -31,9 +31,7 @@ def data_visualization(input_file: str):
 if __name__ == '__main__':
   
   #synth_data = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
+  main()
   data_visualization("data/Paper_data/C30_0.5_R8.txt")
-  
-  #main()
-
   #print("Current directory:", os.getcwd())
   #print("File exists:", os.path.exists("data.txt"))
