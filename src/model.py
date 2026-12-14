@@ -147,7 +147,7 @@ class Model:
         e_max = max(self.ea[a] + self.eb[a] * L for a in A)
 
         # Use the big-M method, compute the big-M values for battery and time constraints
-        self.M_B = ev.battery_kwh + e_max
+        self.M_B = ev.battery_kwh
         self.M_T = ((self.n + self.e + 1) * max(self.dM.values()) / ev.speed_kmh
                     + self.e * ev.battery_kwh / ev.recharge_kw
                     + max(2 * d for d in self.dE0.values()) / dr.average_drone_speed + 1.0)
@@ -362,8 +362,7 @@ class Model:
 
                 self.model.addConstr(battery_balance <= self.M_B * (1 - xv[v, i, j]),
                                      name=f"{constraint}_upper_{v}_{i}_{j}")
-                self.model.addConstr(battery_balance >= -self.M_B * (1 - xv[v, i, j]),
-                                     name=f"{constraint}_lower_{v}_{i}_{j}")
+        # removed the lower bound constraint (as battery never goes below 0 is the same)
 
         # Constraint (28): EV partial recharge without exceeding battery capacity
         for v in V:
@@ -398,3 +397,26 @@ class Model:
             print("Time limit reached. Best solution found within the time limit.")
         else:
             print(f"Optimization ended with status {self.model.status}.")
+    
+    def set_weights(self, weights):
+        # Set the weights for the objectives
+        # Separate function for sensitivity analysis
+        self.weights = ((w for w in weights))
+        self.model.setObjective(gp.quicksum(w * self.obj[k] for w, k in zip(self.weights, ("f1", "f2", "f3"))), GRB.MINIMIZE)
+
+    def routing_solution(self):
+        # Return the routing solution as a dictionary of variable names and their values
+        # .getvars ignores the continuous variables
+        return {v.VarName: 1 for v in self.model.getVars()
+            if v.VType == GRB.BINARY and v.X > 0.5}
+    
+    def add_starts(self, sols):
+        # Set the initial solution for the solver
+        bins = [v for v in self.model.getVars() if v.VType == GRB.BINARY]
+        self.model.NumStart = len(sols)
+        for k, s in enumerate(sols):
+            self.model.Params.StartNumber = k
+            for var in bins:
+                var.Start = s.get(var.VarName, 0)
+
+    
