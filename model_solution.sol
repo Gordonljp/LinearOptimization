@@ -1,4 +1,4 @@
-# Objective value = 7.9408452100878239e+03
+# Objective value = 7.9408452100878321e+03
 z[0] 1
 z[1] 1
 z[2] 1
