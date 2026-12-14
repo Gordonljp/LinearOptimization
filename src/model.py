@@ -54,10 +54,11 @@ def drone_energy(pos_i, pos_j, load, dr, env, sc, elev_i, elev_j):
     return drag_kwh + mass_kwh + climb_kwh
 
 class Model:
-    def __init__(self, parameters, weights, instance):
+    def __init__(self, parameters, weights, instance, seed=0):
         self.EV = parameters["EV"]
         self.DRONE = parameters["DRONE"]
         self.env = parameters["ENV"]
+        self.seed = seed
 
         self.inst = instance
 
@@ -194,16 +195,14 @@ class Model:
         x = self.model.addMVar((len(V), len(N), len(N)), ub=arc_ub, vtype=GRB.BINARY, name="x")
         # EV energy gained - r[v, i] = energy gained by EV v at node i
         r = self.model.addMVar((len(V), len(Ns)), ub=Bmax, vtype=GRB.CONTINUOUS, name="r")
-        # Position of EV - u[v, i] = position of node i in the route of EV v
-        u = self.model.addMVar((len(V), len(Nc)), lb=1, ub=self.n, vtype=GRB.CONTINUOUS, name="u")
-        # Drone routing - y[d, i] = 1 if drone d travels from depot to node i, 0 otherwise
-        y = self.model.addMVar((len(D), len(Nd)), vtype=GRB.BINARY, name="y")
+        # Drone routing - y[i] = 1 if drone travels from depot to node i, 0 otherwise
+        y = self.model.addMVar(len(Nd), vtype=GRB.BINARY, ub=[int(i in self.C_elig) for i in Nd], name="y")
 
         # Create intermediate variables
         # EV arrival time - tv[v, i] = time at which EV v reaches node i
         tv = self.model.addMVar((len(V), len(N)), ub=self.M_T, vtype=GRB.CONTINUOUS, name="tv")
         # Drone completion time - td[d] = time at which drone d returns to the depot
-        td = self.model.addMVar(len(D), ub=self.M_T, vtype=GRB.CONTINUOUS, name="td")
+        # removed to simplify drone variable
         # EV battery energy - B[v, i] = remaining battery energy of EV v at node i
         B = self.model.addMVar((len(V), len(N)), ub=Bmax, vtype=GRB.CONTINUOUS, name="B")
         # Maximum completion time - T = time at which the last EV or drone returns
@@ -214,8 +213,7 @@ class Model:
         # z is not indexed by i, j, so we can directly use z[v].item() to get the value of the decision variable for EV v
         xv = {(v, i, j): x[v, ni[i], ni[j]].item() for v in V for i, j in A}
         rv = {(v, i): r[v, si[i]].item() for v in V for i in Ns}
-        uv = {(v, i): u[v, ci[i]].item() for v in V for i in Nc}
-        yd = {(d, i): y[d, ci[i]].item() for d in D for i in Nd}
+        yd = {i: y[ci[i]].item() for i in Nd}
         t = {(v, i): tv[v, ni[i]].item() for v in V for i in N}
         b = {(v, i): B[v, ni[i]].item() for v in V for i in N}
 
@@ -274,22 +272,21 @@ class Model:
         # Create objective functions
         # Objective (10): minimize total energy consumption
         f1 = (gp.quicksum(E.values())
-              + gp.quicksum((self.ed_out[i] + self.ed_back[i]) * yd[d, i] for d in D for i in Nd))
+              + gp.quicksum((self.ed_out[i] + self.ed_back[i]) * yd[i] for i in Nd))
 
         # Objective (11): minimize total operational cost
         f2 = (gp.quicksum(ev.ev_fixed_cost * z[v].item() for v in V)
               + gp.quicksum(ev.ev_operating_cost * self.dM[i, j] * xv[v, i, j] for v in V for i, j in A)
               + gp.quicksum(ev.ev_recharging_cost * rv[v, i] for v in V for i in Ns)
-              + gp.quicksum((dr.drone_fixed_cost + 2 * dr.drone_operating_cost * self.dE0[i]) * yd[d, i]
-                            for d in D for i in Nd))
+              + gp.quicksum((dr.drone_fixed_cost + 2 * dr.drone_operating_cost * self.dE0[i]) * yd[i]
+                            for i in Nd))
 
         # Objective (12): minimize total completion time
         f3 = T
         for v in V:
             self.model.addConstr(T >= tv[v, N0[1]], name=f"f3_{v}") # N0[1] is the return depot node, should use dummy if no return depot
             self.model.addConstr(t[v, N0[0]] == 0, name=f"f3_start_{v}") # N0[0] is the start depot node
-        for d in D:
-            self.model.addConstr(T >= td[d].item(), name=f"f3_{d}")
+        # Drone completion time enters T through constraint (19)
 
         # Create constraints - Use addConstr for each constraint in the model
         # Each constraint line adds constraints named c13_0, c13_1... numbered according to the EV index and constraint number
@@ -307,27 +304,20 @@ class Model:
                 self.model.addConstr(gp.quicksum(xv[v, i, j] for i in in_arcs[j])
                                      == gp.quicksum(xv[v, j, k] for k in out_arcs[j]), name=f"c15_{v}_{j}")
 
-        # Constraint (16): each drone can only serve one customer at a time
-        for d in D:
-            self.model.addConstr(gp.quicksum(yd[d, i] for i in Nd) <= 1, name=f"c16_{d}")
+        # Constraint (16): at most len(D) drone deliveries in total (one per drone, drones are identical)
+        self.model.addConstr(gp.quicksum(yd[i] for i in Nd) <= len(D), name="c16")
 
         # Constraint (17): each customer is served by either an EV or a drone
         for i in Nc:
             self.model.addConstr(gp.quicksum(xv[v, j, i] for v in V for j in in_arcs[i])
-                                 + gp.quicksum(yd[d, i] for d in D) == 1, name=f"c17_{i}")
+                                 + yd[i] == 1, name=f"c17_{i}")
             
         # Constraint (18): eliminate subtours for EVs using the Miller-Tucker-Zemlin (MTZ) formulation
-        for v in V:
-            for i in Nc:
-                for j in Nc:
-                    if i != j:
-                        self.model.addConstr(uv[v, i] - uv[v, j] + 1 <= self.n * (1 - xv[v, i, j]), name=f"c18_{v}_{i}_{j}")
+        # removed due to redundancy
 
         # Constraint (19): drone completion time based on round trip time to the customer and back to the depot
-        for d in D:
-            for i in Nd:
-                self.model.addConstr(td[d].item() >= 2 * self.dE0[i] / dr.average_drone_speed
-                                     - self.M_T * (1 - yd[d, i]), name=f"c19_{d}_{i}")
+        for i in Nd:
+            self.model.addConstr(T >= (2*self.dE0[i]/dr.average_drone_speed) * yd[i], name=f"c19_{i}")
                 
         # Constraints (20)-(21): EV time propagation, including recharging time at stations
         for v in V:
@@ -342,16 +332,17 @@ class Model:
 
         # Constraints (22)-(23): only drone-eligible customers may be assigned to a drone
         # The eligible set is calculated in _prepare()
-        for d in D:
-            for i in Nd:
-                if i not in self.C_elig:
-                    self.model.addConstr(yd[d, i] == 0, name=f"c23_{d}_{i}")
+        # replaced by list ub in variable creation
 
         # Constraint (24): EV payload capacity
         for v in V:
             self.model.addConstr(gp.quicksum(self.q[j] * xv[v, i, j] for j in Nc for i in in_arcs[j])
                                  <= L * z[v].item(), name=f"c24_{v}")
 
+        load = {v: gp.quicksum(self.q[j] * xv[v, i, j] for j in Nc for i in in_arcs[j]) for v in V}
+        for v in V[:-1]:
+            self.model.addConstr(z[v] >= z[v + 1], name=f"sym_z_{v}")
+            self.model.addConstr(load[v] >= load[v + 1], name=f"sym_load_{v}")
         # Constraint (25): each EV departs from the depot with a fully charged battery
         for v in V:
             self.model.addConstr(b[v, 0] == Bmax, name=f"c25_{v}")
@@ -376,9 +367,14 @@ class Model:
             for i in Ns:
                 self.model.addConstr(rv[v, i] <= Bmax - b[v, i], name=f"c28_{v}_{i}")
         
+        # Exact route duration bound
+        for v in V:
+            dur = (gp.quicksum(self.dM[i, j] / ev.speed_kmh * xv[v, i, j] for i, j in A)
+                + gp.quicksum(rv[v, s] for s in Ns) / ev.recharge_kw)
+            self.model.addConstr(T >= dur, name=f"dur_{v}")
 
         # Store the decision variables in a dictionary for easy access
-        self.vars = dict(z=z, x=x, r=r, u=u, y=y, tv=tv, td=td, B=B, T=T, f=f)
+        self.vars = dict(z=z, x=x, r=r, y=y, tv=tv, B=B, T=T, f=f)
         self.obj = {"f1": f1, "f2": f2, "f3": f3}
         self.node_index, self.customer_index, self.station_index = ni, ci, si
 
@@ -392,6 +388,9 @@ class Model:
         # Solve the optimization model using Gurobi
         if time_limit is not None:
             self.model.setParam('TimeLimit', time_limit)  # Set a time limit for the solver
+        self.model.params.Seed = self.seed
+        self.model.params.Symmetry = 2
+        self.model.params.LogFile = 'gurobi.log'
         self.model.optimize()  # Optimize the model
 
         # Check if the optimization was successful
