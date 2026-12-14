@@ -14,12 +14,12 @@ from data.solution_reform import sol_reform
 # todo: make use of parameter.py
 
 
-def main():
+def main(seed):
   #input = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
   input = "data/Paper_data/C30_0.5_R8.txt"
   instance = read_data(input)  # instance dict: depot, customers, stations, fleet, scenario
   parameters = {'EV': EVData(), 'DRONE': DroneData(), 'ENV': EnvParams()}
-  model = Model(parameters, [1, 1, 1], instance)  # weights for (f1 energy, f2 cost, f3 time)
+  model = Model(parameters, [1, 1, 1], instance,seed)  # weights for (f1 energy, f2 cost, f3 time)
   model.solve(time_limit=1200)  # Set a time limit .
 
   return model
@@ -31,7 +31,8 @@ def data_visualization(input_file: str):
 if __name__ == '__main__':
   
   #synth_data = data_gen(20,5, depot_location=(0, 0), wind=True, Temp=25.0, Humidity=0.5, Traffic=0.0, area_size=(50, 50))
-  main()
+  for i in range(3):
+   main(i)
   data_visualization("data/Paper_data/C30_0.5_R8.txt")
   #print("Current directory:", os.getcwd())
   #print("File exists:", os.path.exists("data.txt"))

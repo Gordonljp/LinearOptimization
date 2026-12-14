@@ -54,12 +54,13 @@ def drone_energy(pos_i, pos_j, load, dr, env, sc, elev_i, elev_j):
     return drag_kwh + mass_kwh + climb_kwh
 
 class Model:
-    def __init__(self, parameters, weights, instance):
+    def __init__(self, parameters, weights, instance, seed=0):
         self.EV = parameters["EV"]
         self.DRONE = parameters["DRONE"]
         self.env = parameters["ENV"]
 
         self.inst = instance
+        self.seed = seed
 
         # Weights of the objectives (f1 energy, f2 cost, f3 completion time), e.g. [1, 0.5, 0]
         if weights is None:
@@ -194,8 +195,6 @@ class Model:
         x = self.model.addMVar((len(V), len(N), len(N)), ub=arc_ub, vtype=GRB.BINARY, name="x")
         # EV energy gained - r[v, i] = energy gained by EV v at node i
         r = self.model.addMVar((len(V), len(Ns)), ub=Bmax, vtype=GRB.CONTINUOUS, name="r")
-        # Position of EV - u[v, i] = position of node i in the route of EV v
-        u = self.model.addMVar((len(V), len(Nc)), lb=1, ub=self.n, vtype=GRB.CONTINUOUS, name="u")
         # Drone routing - y[d, i] = 1 if drone d travels from depot to node i, 0 otherwise
         y = self.model.addMVar((len(D), len(Nd)), vtype=GRB.BINARY, name="y")
 
@@ -214,7 +213,6 @@ class Model:
         # z is not indexed by i, j, so we can directly use z[v].item() to get the value of the decision variable for EV v
         xv = {(v, i, j): x[v, ni[i], ni[j]].item() for v in V for i, j in A}
         rv = {(v, i): r[v, si[i]].item() for v in V for i in Ns}
-        uv = {(v, i): u[v, ci[i]].item() for v in V for i in Nc}
         yd = {(d, i): y[d, ci[i]].item() for d in D for i in Nd}
         t = {(v, i): tv[v, ni[i]].item() for v in V for i in N}
         b = {(v, i): B[v, ni[i]].item() for v in V for i in N}
@@ -317,11 +315,7 @@ class Model:
                                  + gp.quicksum(yd[d, i] for d in D) == 1, name=f"c17_{i}")
             
         # Constraint (18): eliminate subtours for EVs using the Miller-Tucker-Zemlin (MTZ) formulation
-        for v in V:
-            for i in Nc:
-                for j in Nc:
-                    if i != j:
-                        self.model.addConstr(uv[v, i] - uv[v, j] + 1 <= self.n * (1 - xv[v, i, j]), name=f"c18_{v}_{i}_{j}")
+        
 
         # Constraint (19): drone completion time based on round trip time to the customer and back to the depot
         for d in D:
@@ -378,7 +372,7 @@ class Model:
         
 
         # Store the decision variables in a dictionary for easy access
-        self.vars = dict(z=z, x=x, r=r, u=u, y=y, tv=tv, td=td, B=B, T=T, f=f)
+        self.vars = dict(z=z, x=x, r=r, y=y, tv=tv, td=td, B=B, T=T, f=f)
         self.obj = {"f1": f1, "f2": f2, "f3": f3}
         self.node_index, self.customer_index, self.station_index = ni, ci, si
 
@@ -392,6 +386,8 @@ class Model:
         # Solve the optimization model using Gurobi
         if time_limit is not None:
             self.model.setParam('TimeLimit', time_limit)  # Set a time limit for the solver
+        self.model.params.Seed = self.seed
+        self.model.params.LogFile = "gurobi.log"
         self.model.optimize()  # Optimize the model
 
         # Check if the optimization was successful
