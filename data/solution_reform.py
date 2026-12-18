@@ -15,7 +15,7 @@ def sol_reform(solution: str) -> list:
             value = float(parts[1])
             #EV portion
             if variable.startswith("x["):
-                if value == 1:
+                if value > 0.9:
                     # Extract the customer index from the variable name
                     customer_index_dep = int(variable.split(",")[1].rstrip("]"))
                     customer_index_ari = int(variable.split(",")[2].rstrip("]"))
@@ -27,7 +27,7 @@ def sol_reform(solution: str) -> list:
                     ev_trail.append((customer_index_dep, customer_index_ari,customer_index_veh))
             #Drone portion
             if variable.startswith("y["):
-                if value == 1:
+                if value > 0.9:
                     # Extract the customer index from the variable name
                     customer_index_point = int(variable.split(",")[1].rstrip("]"))
                     

@@ -201,8 +201,8 @@ def mapper(data,
                     ax.plot(x_coords, y_coords, color=colors[_], linewidth=2,label=label)
         if d_trail:
             for i in d_trail:
-                x_coords = depot["x"],nodes[i]["x"]
-                y_coords = depot["y"],nodes[i]["y"]
+                x_coords = depot["x"],nodes[i+1]["x"]
+                y_coords = depot["y"],nodes[i+1]["y"]
                 ax.plot(x_coords, y_coords, color="darkorange", linewidth=2, linestyle="--", label="Drone route" if "Drone route" not in ax.get_legend_handles_labels()[1] else None)
 
 
